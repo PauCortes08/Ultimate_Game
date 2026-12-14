@@ -1,3 +1,119 @@
 {
   "players": []
 }
+{
+  "players": [
+    {
+      "id": 1,
+      "name": "Pau",
+      "club": "Egara",
+      "nationality": "España",
+      "position": "DEF",
+      "overall": 99,
+      "pace": 99,
+      "shooting": 99,
+      "passing": 99,
+      "dribbling": 99,
+      "defense": 99,
+      "physical": 99,
+      "rarity": "rare",
+      "image": "players/images/Tarjeta holográfica de Pau Cortes.png"
+    },
+    {
+      "id": 2,
+      "name": "Nico",
+      "club": "Egara",
+      "nationality": "Colombia",
+      "position": "DEF",
+   "overall": 99,
+      "pace": 99,
+      "shooting": 99,
+      "passing": 99,
+      "dribbling": 99,
+      "defense": 99,
+      "physical": 99,
+      "rarity": "rare" 
+      "image": "players/images/Gemini_Generated_Image_3eyl3g3eyl3g3eyl.jpeg"
+    }
+     {
+       "id": 3,
+      "name": "Anna",
+      "club": "Egara",
+      "nationality": "Alemania",
+      "position": "HANDLER",
+      "overall": 99,
+      "pace": 99,
+      "shooting": 99,
+      "passing": 99,
+      "dribbling": 99,
+      "defense": 99,
+      "physical": 99,
+      "rarity": "rare",
+      "image": "players/images/Gemini_Generated_Image_3eyl3g3eyl3g3eyl (2).jpeg"
+    }
+        {
+      "id": 4,
+      "name": "Xavi",
+      "club": "Egara",
+      "nationality": "España",
+      "position": "HANDLER",
+   "overall": 99,
+      "pace": 99,
+      "shooting": 99,
+      "passing": 99,
+      "dribbling": 99,
+      "defense": 99,
+      "physical": 99,
+      "rarity": "rare" 
+      "image": "players/images/Gemini_Generated_Image_3eyl3g3eyl3g3eyl (3).jpeg"
+    }
+ {
+      "id": 5,
+      "name": "Albert",
+      "club": "Egara",
+      "nationality": "España",
+      "position": "HYBRIDO",
+   "overall": 99,
+      "pace": 99,
+      "shooting": 99,
+      "passing": 99,
+      "dribbling": 99,
+      "defense": 99,
+      "physical": 99,
+      "rarity": "rare" 
+      "image": "players/images/Gemini_Generated_Image_3eyl3g3eyl3g3eyl (1).jpeg"
+    }
+{
+      "id": 6,
+      "name": "Anna",
+      "club": "Egara",
+      "nationality": "España",
+      "position": "CUTTER",
+   "overall": 99,
+      "pace": 99,
+      "shooting": 99,
+      "passing": 99,
+      "dribbling": 99,
+      "defense": 99,
+      "physical": 99,
+      "rarity": "rare" 
+      "image": "players/images/Gemini_Generated_Image_ydjxjnydjxjnydjx.jpeg"
+    }
+{
+      "id": 7,
+      "name": "Pau",
+      "club": "Egara",
+      "nationality": "España",
+      "position": "CUTTER",
+   "overall": 99,
+      "pace": 99,
+      "shooting": 99,
+      "passing": 99,
+      "dribbling": 99,
+      "defense": 99,
+      "physical": 99,
+      "rarity": "rare" 
+      "image": "players/images/Gemini_Generated_Image_ydjxjnydjxjnydjx (1).jpeg"
+    }
+  ]
+}
