@@ -157,7 +157,7 @@ function addCoachXp(amount){coachXp+=amount;let levels=0;while(coachXp>=coachNee
 function setTactic(t){matchTactic=t;document.querySelectorAll('.tactic').forEach(b=>b.classList.toggle('selected',b.dataset.tactic===t))}
 function newOpponent(){const names=['Raptors de Barcelona','Costa Brava Flyers','Madrid Wind','Valencia Storm','Sevilla Spirits','Bilbao Disc'];const name=names[Math.floor(Math.random()*names.length)];const rating=68+Math.floor(Math.random()*25);$('#opponentName').textContent=name;$('#opponentInfo').textContent='Equipo rival · Media '+rating;return {name,rating}}
 
-let liveTimer=null,liveRemaining=180,liveLastTick=0,liveElapsed=0,liveNextEvent=34,liveUsScore=0,liveThemScore=0,livePaused=false,livePossession='home',liveCarrier=0,liveEvents=0,liveScoreChance=.5,livePlayers=[];
+let liveTimer=null,liveRemaining=180,liveLastTick=0,liveElapsed=0,liveNextEvent=34,liveUsScore=0,liveThemScore=0,livePaused=false,livePossession='home',liveCarrier=0,liveEvents=0,liveScoreChance=.5,livePlayers=[],liveLastMoveAt=0,liveLastScoreAt=0;
 function liveClockText(){const m=Math.floor(liveRemaining/60),sec=Math.ceil(liveRemaining%60);return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')}
 function buildPitch(){
  const g=$('#pitchPlayers');g.innerHTML='';livePlayers=[];
@@ -188,7 +188,7 @@ function openMatchEvent(){
  }else if(kind==='rule'){
   title='¿Conoces las reglas?';question='En Ultimate, ¿está permitido correr con el disco en la mano?';options=['Sí, puedes avanzar unos pasos','No, debes establecer un pie de pivote'];correct=1;tag='ESPÍRITU DE JUEGO';
  }else{
-  const choices=['Pase rápido al pecho','High release','Largo flotado','Hammer','Lado abierto','Lado cerrado'];const best=choices[Math.floor(Math.random()*choices.length)];title='¡Corte largo! Elige el lanzamiento';question='Tu cortador ataca el espacio a unos '+(18+Math.floor(Math.random()*17))+' metros. El viento cruza el campo y el defensor llega por el lado cerrado. ¿Qué opción eliges?';options=choices;correct=choices.indexOf(best);tag='LECTURA DE JUEGO';
+  const choices=['Pase rápido al pecho','High release','Largo flotado','Hammer','Lado abierto','Lado cerrado'];const distance=18+Math.floor(Math.random()*17),defenderGap=1.5+Math.random()*4,cutterSpeed=+(70+Math.random()*25).toFixed(0),defenderSpeed=+(68+Math.random()*25).toFixed(0);let best=defenderGap<2.4?'High release':(cutterSpeed>defenderSpeed+5?'Largo flotado':'Lado abierto');title='¡Corte largo! Elige el lanzamiento';question='Tu cortador rompe a '+distance+' metros del lanzador. Velocidad del cortador: '+cutterSpeed+'. Defensor a '+defenderGap.toFixed(1)+' m, velocidad '+defenderSpeed+'. Viento cruzado y defensa cerrando el lado cerrado. ¿Qué lanzamiento eliges?';options=choices;correct=choices.indexOf(best);tag='LECTURA DE JUEGO';
  }
  $('#eventTag').textContent=tag;$('#eventTitle').textContent=title;$('#eventQuestion').textContent=question;$('#eventFeedback').classList.add('hidden');
  const box=$('#eventOptions');box.innerHTML='';
@@ -204,9 +204,9 @@ function resolveMatchEvent(ok,kind,choice){
 }
 function tickLiveMatch(){
  if(livePaused)return;const now=Date.now();const dt=Math.min(.25,(now-liveLastTick)/1000);liveLastTick=now;liveRemaining=Math.max(0,liveRemaining-dt);liveElapsed+=dt;updateLiveScore();
- if(Math.floor(liveElapsed)%2===0)movePitch();
+ if(liveElapsed-liveLastMoveAt>=1.15){liveLastMoveAt=liveElapsed;movePitch()}
  if(liveElapsed>=liveNextEvent){openMatchEvent();return}
- if(Math.floor(liveElapsed)%13===0&&Math.random()<.08){if(livePossession==='home'&&Math.random()<liveScoreChance){liveUsScore++;$('#liveCaption').textContent='¡PUNTO! Tu equipo encuentra el espacio y anota.'}else if(livePossession==='away'&&Math.random()>.35){liveThemScore++;$('#liveCaption').textContent='Punto del rival. Reorganiza la defensa.'}else{$('#liveCaption').textContent='Gran defensa. El juego sigue.'}livePossession=Math.random()<liveScoreChance?'home':'away';liveCarrier=Math.floor(Math.random()*5);updateLiveScore();movePitch()}
+ if(liveElapsed-liveLastScoreAt>=13){liveLastScoreAt=liveElapsed;if(livePossession==='home'&&Math.random()<liveScoreChance){liveUsScore++;$('#liveCaption').textContent='¡PUNTO! Tu equipo encuentra el espacio y anota.'}else if(livePossession==='away'&&Math.random()>.35){liveThemScore++;$('#liveCaption').textContent='Punto del rival. Reorganiza la defensa.'}else{$('#liveCaption').textContent='Gran defensa. El juego sigue.'}livePossession=Math.random()<liveScoreChance?'home':'away';liveCarrier=Math.floor(Math.random()*5);updateLiveScore();movePitch()}
  if(liveRemaining<=0)finishLiveMatch();
 }
 function finishLiveMatch(){
@@ -225,7 +225,7 @@ function simulateMatch(){
  const teamRating=Math.round(starters.reduce((n,p)=>n+(+p.overall||0),0)/5);
  const tacticBonus=matchTactic==='attack'?.06:matchTactic==='defense'?.015:0;
  liveScoreChance=Math.max(.28,Math.min(.72,.5+(teamRating-opponentRating)/100+tacticBonus));
- liveRemaining=180;liveElapsed=0;liveNextEvent=30+Math.random()*12;liveUsScore=0;liveThemScore=0;liveEvents=0;livePaused=false;livePossession='home';liveCarrier=0;
+ liveRemaining=180;liveElapsed=0;liveNextEvent=30+Math.random()*12;liveUsScore=0;liveThemScore=0;liveEvents=0;livePaused=false;livePossession='home';liveCarrier=0;liveLastMoveAt=0;liveLastScoreAt=0;
  $('#matchResult').classList.add('hidden');$('#matchLive').classList.remove('hidden');$('#playMatch').textContent='PARTIDO EN JUEGO';$('#playMatch').disabled=true;$('#playMatch').style.opacity='.55';
  buildPitch();updateLiveScore();movePitch();$('#liveCaption').textContent='¡Comienza el partido! Tu equipo tiene el disco.';
  liveLastTick=Date.now();clearInterval(liveTimer);liveTimer=setInterval(tickLiveMatch,100);
