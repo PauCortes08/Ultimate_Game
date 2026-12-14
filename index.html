@@ -226,6 +226,8 @@ function tickLiveMatch(){
  if(liveRemaining<=0)finishLiveMatch();
 }
 function finishLiveMatch(){
+ // Protección: un partido nunca puede finalizar antes de agotar los 180 segundos.
+ if(liveRemaining>0.05)return;
  clearInterval(liveTimer);liveTimer=null;liveRemaining=0;updateLiveScore();livePaused=true;matchPlayed=true;
  const won=liveUsScore>liveThemScore,coinReward=won?40:20,xpReward=won?50:30;
  if(won)matchWins++;else matchLosses++;coins+=coinReward;const levels=addCoachXp(xpReward);
