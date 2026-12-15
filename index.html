@@ -53,10 +53,16 @@
 .live-score{font-size:13px;font-weight:1000}
 .live-badge{font-size:9px;color:#ff9b9b;letter-spacing:1px;font-weight:1000}
 .pitch{width:100%;display:block;border-radius:13px;background:#16483f;border:2px solid #79b99a;overflow:hidden}
-.pitch circle{transition:cx 1.05s cubic-bezier(.2,.7,.25,1),cy 1.05s cubic-bezier(.2,.7,.25,1)}\n.pitch-ball{transition:cx .62s cubic-bezier(.2,.7,.25,1),cy .62s cubic-bezier(.2,.7,.25,1)}
-.pitch-player{stroke:#f4f7ff;stroke-width:2}
+.pitch circle{transition:cx .16s linear,cy .16s linear}
+.pitch-player{stroke:#f4f7ff;stroke-width:2.5;filter:drop-shadow(0 2px 2px #07131b)}
 .pitch-player.home{fill:#63e7ed}.pitch-player.away{fill:#ffb36b}
-.pitch-ball{fill:#fff;stroke:#182638;stroke-width:2;filter:drop-shadow(0 1px 3px #000)}
+.pitch-player.carrier{stroke:#fff4a8;stroke-width:4;filter:drop-shadow(0 0 5px #ffe58a)}
+.pitch-player.marked{stroke:#fff;stroke-dasharray:2 2}
+.pitch-ball{fill:#fff;stroke:#182638;stroke-width:2.5;filter:drop-shadow(0 1px 4px #000);transition:cx .24s cubic-bezier(.2,.75,.2,1),cy .24s cubic-bezier(.2,.75,.2,1)}
+.pitch-pass-trail{stroke:#fff;stroke-width:2.5;stroke-dasharray:5 5;opacity:0;transition:opacity .15s}
+.pitch-pass-trail.active{opacity:.9}
+.pitch-endzone{fill:#d9f4e3;opacity:.14}
+.pitch-lane{stroke:#c6ead8;stroke-width:1;stroke-dasharray:3 8;opacity:.18}
 .pitch-label{font-size:9px;fill:#d7eee1;opacity:.8;letter-spacing:1px}
 .live-caption{font-size:10px;color:#aab8cb;text-align:center;margin:9px 0 2px}
 .event-shade{position:fixed;inset:0;background:#030812eF;z-index:60;display:none;align-items:center;justify-content:center;padding:18px}
@@ -95,10 +101,12 @@
  <div class="live-top"><div><div class="live-badge">● EN DIRECTO</div><div class="live-clock" id="liveClock">03:00</div></div><div class="live-score"><span id="liveUs">0</span> — <span id="liveThem">0</span><div class="subhead" style="text-align:right">PUNTOS</div></div></div>
  <svg id="matchPitch" class="pitch" viewBox="0 0 360 560" role="img" aria-label="Campo de Ultimate con jugadores en movimiento">
   <rect x="7" y="7" width="346" height="546" rx="8" fill="#176044" stroke="#b9e2c9" stroke-width="2"/>
-  <rect x="7" y="7" width="346" height="78" fill="#ffffff0b"/><rect x="7" y="475" width="346" height="78" fill="#ffffff0b"/>
+  <rect class="pitch-endzone" x="7" y="7" width="346" height="78"/><rect class="pitch-endzone" x="7" y="475" width="346" height="78"/>
   <line x1="7" y1="85" x2="353" y2="85" stroke="#d7eee1" stroke-width="2"/><line x1="7" y1="475" x2="353" y2="475" stroke="#d7eee1" stroke-width="2"/>
-  <line x1="180" y1="7" x2="180" y2="553" stroke="#d7eee1" stroke-width="1" stroke-dasharray="5 7" opacity=".35"/>
-  <text x="180" y="48" text-anchor="middle" class="pitch-label">ZONA DE MARCA</text><text x="180" y="520" text-anchor="middle" class="pitch-label">ZONA DE MARCA</text>
+  <line x1="7" y1="280" x2="353" y2="280" stroke="#d7eee1" stroke-width="1" stroke-dasharray="5 7" opacity=".35"/>
+  <line class="pitch-lane" x1="122" y1="85" x2="122" y2="475"/><line class="pitch-lane" x1="238" y1="85" x2="238" y2="475"/>
+  <text x="180" y="48" text-anchor="middle" class="pitch-label">ENDZONE · ATAQUE</text><text x="180" y="520" text-anchor="middle" class="pitch-label">ENDZONE · ATAQUE</text>
+  <line id="pitchPassTrail" class="pitch-pass-trail" x1="180" y1="280" x2="180" y2="280"/>
   <g id="pitchPlayers"></g><circle id="pitchDisc" class="pitch-ball" cx="180" cy="280" r="7"/>
  </svg>
  <p class="live-caption" id="liveCaption">Tu equipo mueve el disco. ¡Busca el espacio!</p>
@@ -167,10 +175,33 @@ function addCoachXp(amount){coachXp+=amount;let levels=0;while(coachXp>=coachNee
 function setTactic(t){matchTactic=t;document.querySelectorAll('.tactic').forEach(b=>b.classList.toggle('selected',b.dataset.tactic===t))}
 function newOpponent(){const names=['Raptors de Barcelona','Costa Brava Flyers','Madrid Wind','Valencia Storm','Sevilla Spirits','Bilbao Disc'];const name=names[Math.floor(Math.random()*names.length)];const rating=68+Math.floor(Math.random()*25);$('#opponentName').textContent=name;$('#opponentInfo').textContent='Equipo rival · Media '+rating;return {name,rating}}
 
-let liveTimer=null,liveRemaining=180,liveLastTick=0,liveElapsed=0,liveNextEvent=34,liveUsScore=0,liveThemScore=0,livePaused=false,livePossession='home',liveCarrier=0,liveEvents=0,liveScoreChance=.5,livePlayers=[],liveLastMoveAt=0,liveLastScoreAt=0,liveLastPassAt=0,substitutionSlot=null,nextPointPossession='home';
+let liveTimer=null,liveRemaining=180,liveLastTick=0,liveElapsed=0,liveNextEvent=52,liveUsScore=0,liveThemScore=0,livePaused=false,livePossession='home',liveCarrier=0,liveEvents=0,liveScoreChance=.5,livePlayers=[],liveLastMoveAt=0,liveLastScoreAt=0,liveLastPassAt=0,liveProgress=.12,liveOpportunityOpen=false,substitutionSlot=null,nextPointPossession='home';
 function liveClockText(){const m=Math.floor(liveRemaining/60),sec=Math.ceil(liveRemaining%60);return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')}
-function buildPitch(){const g=$('#pitchPlayers');g.innerHTML='';livePlayers=[];const home=[[95,205],[175,245],[265,205],[115,325],[245,355]],away=[[75,145],[175,125],[285,155],[95,405],[265,425]];for(let i=0;i<5;i++){for(const side of ['home','away']){const p=document.createElementNS('http://www.w3.org/2000/svg','circle');p.setAttribute('r','10');p.setAttribute('class','pitch-player '+side);p.setAttribute('cx',(side==='home'?home:away)[i][0]);p.setAttribute('cy',(side==='home'?home:away)[i][1]);g.appendChild(p);livePlayers.push({node:p,side,index:i,x:(side==='home'?home:away)[i][0],y:(side==='home'?home:away)[i][1]})}}}
-function movePitch(){const bases={home:[[95,205],[175,245],[265,205],[115,325],[245,355]],away:[[75,145],[175,125],[285,155],[95,405],[265,425]]};livePlayers.forEach(p=>{const base=bases[p.side][p.index],phase=liveElapsed*.72+p.index*1.63;let x=base[0]+Math.sin(phase)*17,y=base[1]+Math.cos(phase*.83)*13;if(p.side===livePossession){if(p.index===liveCarrier){x+=Math.sin(phase*.5)*5;y+=(livePossession==='home'?-1:1)*8}else if(p.index>=3){x+=Math.sin(phase*1.25)*28;y+=(livePossession==='home'?-1:1)*(35+Math.max(0,Math.sin(phase))*48)}else{x+=Math.sin(phase)*22;y+=(livePossession==='home'?-1:1)*(Math.cos(phase)*18)}}else{const mark=livePlayers.find(q=>q.side===livePossession&&q.index===p.index);if(mark){x=mark.x+(livePossession==='home'?8:-8);y=mark.y+(livePossession==='home'?10:-10)}}x=Math.max(24,Math.min(336,x));y=Math.max(25,Math.min(535,y));p.node.setAttribute('cx',x);p.node.setAttribute('cy',y);p.x=x;p.y=y});if(liveElapsed-liveLastPassAt>=2.7){const carrier=livePlayers.find(p=>p.side===livePossession&&p.index===liveCarrier);const team=livePlayers.filter(p=>p.side===livePossession&&p.index!==liveCarrier);if(carrier&&team.length){team.sort((a,b)=>Math.hypot(a.x-carrier.x,a.y-carrier.y)-Math.hypot(b.x-carrier.x,b.y-carrier.y));liveCarrier=team[0].index;liveLastPassAt=liveElapsed;$('#liveCaption').textContent='Pase completado: el disco cambia de manos.'}}const carrier=livePlayers.find(p=>p.side===livePossession&&p.index===liveCarrier);if(carrier){$('#pitchDisc').setAttribute('cx',Math.max(15,Math.min(345,carrier.x+9)));$('#pitchDisc').setAttribute('cy',Math.max(15,Math.min(545,carrier.y-5)))}}
+function buildPitch(){
+ const g=$('#pitchPlayers');g.innerHTML='';livePlayers=[];
+ const home=[[95,390],[180,365],[265,390],[125,430],[235,430]],away=[[95,170],[180,195],[265,170],[125,130],[235,130]];
+ for(let i=0;i<5;i++){for(const side of ['home','away']){const p=document.createElementNS('http://www.w3.org/2000/svg','circle');p.setAttribute('r','9');p.setAttribute('class','pitch-player '+side);const pos=(side==='home'?home:away)[i];p.setAttribute('cx',pos[0]);p.setAttribute('cy',pos[1]);g.appendChild(p);livePlayers.push({node:p,side,index:i,x:pos[0],y:pos[1]})}}
+}
+function movePitch(){
+ const dir=livePossession==='home'?-1:1,progress=Math.max(0,Math.min(1,liveProgress)),off=livePlayers.filter(p=>p.side===livePossession),def=livePlayers.filter(p=>p.side!==livePossession),carrier=off.find(p=>p.index===liveCarrier);if(!carrier)return;
+ const origin=livePossession==='home'?390:170,advance=progress*255,lanes=[-112,0,112,-58,58];
+ off.forEach(p=>{const lane=lanes[p.index];let x=180+lane+Math.sin(liveElapsed*1.35+p.index*1.7)*10,y=origin+dir*advance;
+  if(p.index===liveCarrier){x=180+lane*.32+Math.sin(liveElapsed*1.8)*5;y+=dir*8}
+  else if(p.index===1||p.index===2){y+=dir*(35+Math.sin(liveElapsed*1.1+p.index)*13);x+=Math.sin(liveElapsed*1.2+p.index)*13}
+  else{y-=dir*(18+Math.cos(liveElapsed*1.45+p.index)*15);x+=Math.sin(liveElapsed*1.05+p.index)*20}
+  p.x=Math.max(24,Math.min(336,x));p.y=Math.max(96,Math.min(464,y));
+ });
+ // Marcaje individual: cada defensor sigue a su atacante asignado.
+ def.forEach(p=>{const mark=off.find(q=>q.index===p.index);if(mark){p.x=Math.max(20,Math.min(340,mark.x+(p.index%2===0?10:-10)));p.y=Math.max(94,Math.min(466,mark.y+dir*13))}});
+ livePlayers.forEach(p=>{p.node.setAttribute('cx',p.x);p.node.setAttribute('cy',p.y);p.node.classList.toggle('carrier',p.side===livePossession&&p.index===liveCarrier);p.node.classList.toggle('marked',p.side!==livePossession)});
+ $('#pitchDisc').setAttribute('cx',carrier.x+8);$('#pitchDisc').setAttribute('cy',carrier.y-5);
+}
+function passDisc(){
+ const current=livePlayers.find(p=>p.side===livePossession&&p.index===liveCarrier),off=livePlayers.filter(p=>p.side===livePossession&&p.index!==liveCarrier);if(!current||!off.length)return;
+ const dir=livePossession==='home'?-1:1;off.sort((a,b)=>{const score=p=>Math.hypot(p.x-current.x,p.y-current.y)*.45-(p.y-current.y)*dir*.65+Math.abs(p.x-180)*.08;return score(a)-score(b)});
+ const next=off[0],trail=$('#pitchPassTrail');trail.setAttribute('x1',current.x);trail.setAttribute('y1',current.y);trail.setAttribute('x2',next.x);trail.setAttribute('y2',next.y);trail.classList.add('active');setTimeout(()=>trail.classList.remove('active'),260);
+ liveCarrier=next.index;liveLastPassAt=liveElapsed;liveProgress=Math.min(.96,liveProgress+.14);$('#liveCaption').textContent='¡Pase rápido! El disco vuela hacia la endzone.';movePitch();
+}
 function updateLiveScore(){$('#liveUs').textContent=liveUsScore;$('#liveThem').textContent=liveThemScore;$('#liveClock').textContent=liveClockText()}
 
 function currentTeamRating(){const starters=lineup.filter(Boolean);return starters.length?starters.reduce((n,p)=>n+(+p.overall||0),0)/5:0}
@@ -178,12 +209,16 @@ function refreshWinChance(){const opp=Number($('#opponentInfo').textContent.matc
 function openPointBreak(scoringSide){nextPointPossession=scoringSide==='home'?'away':'home';livePaused=true;clearInterval(liveTimer);liveTimer=null;$('#pointBreakTitle').textContent=scoringSide==='home'?'¡Punto para tu equipo!':'Punto para el rival';$('#pointBreakText').textContent='Marcador: '+liveUsScore+' — '+liveThemScore+'. Puedes sustituir jugadores antes del siguiente punto.';$('#benchPicker').classList.add('hidden');substitutionSlot=null;renderSubstitutions();$('#pointBreak').classList.add('open')}
 function renderSubstitutions(){const list=$('#substitutionList');list.innerHTML='';lineup.forEach((p,i)=>{const row=document.createElement('div');row.className='sub-slot';const info=document.createElement('div');info.innerHTML='<strong>'+(p?p.name:'Posición '+(i+1))+'</strong><small>'+(p?'Media '+p.overall+' · '+(p.position||'Jugador'):'Vacante')+'</small>';const b=document.createElement('button');b.textContent='CAMBIAR';b.addEventListener('click',()=>showBenchChoices(i));row.append(info,b);list.appendChild(row)});const r=refreshWinChance();$('#pointTeamRating').textContent='Media titular: '+r.rating+' · Rival: '+r.opponent+' · Probabilidad estimada de punto: '+r.chance+'%'}
 function showBenchChoices(slot){substitutionSlot=slot;$('#benchPicker').classList.remove('hidden');$('#benchPickerTitle').textContent='Sustituto para '+(lineup[slot]?.name||'posición '+(slot+1));const choices=$('#benchChoices');choices.innerHTML='';const bench=owned.filter(p=>!lineup.some((active,i)=>i!==slot&&active&&String(active.id)===String(p.id)));if(!bench.length){choices.innerHTML='<p class="subhead">No tienes jugadores disponibles en el banquillo. Consigue más jugadores para ampliar la plantilla.</p>';return}bench.forEach(p=>{const b=document.createElement('button');b.className='bench-choice';b.innerHTML=p.name+'<small>Media '+p.overall+' · '+(p.position||'Jugador')+'</small>';b.addEventListener('click',()=>{lineup[slot]=p;renderSubstitutions();renderMatch();saveGame();$('#benchPicker').classList.add('hidden');toast(p.name+' entra en el campo')});choices.appendChild(b)})}
-$('#continuePoint').addEventListener('click',()=>{$('#pointBreak').classList.remove('open');refreshWinChance();livePossession=nextPointPossession;liveCarrier=Math.floor(Math.random()*5);movePitch();livePaused=false;liveLastTick=Date.now();liveTimer=setInterval(tickLiveMatch,100)});
-function openMatchEvent(){
+$('#continuePoint').addEventListener('click',()=>{$('#pointBreak').classList.remove('open');refreshWinChance();livePossession=nextPointPossession;liveCarrier=Math.floor(Math.random()*5);liveProgress=.08;liveLastPassAt=liveElapsed;movePitch();livePaused=false;liveLastTick=Date.now();liveTimer=setInterval(tickLiveMatch,100)});
+function openMatchEvent(forcedKind){
  livePaused=true;clearInterval(liveTimer);liveTimer=null;liveEvents++;
- const starters=lineup.filter(Boolean),kind=['player','speed','rule','pass'][Math.floor(Math.random()*4)];
+ const starters=lineup.filter(Boolean),kind=forcedKind||['player','speed','rule','pass'][Math.floor(Math.random()*4)];
  let title='',question='',options=[],correct=0,tag='DECISIÓN TÁCTICA';
- if(kind==='player'){
+ if(kind==='goal'){
+  title='¡Oportunidad de gol!';question='Tu equipo ha avanzado hasta la zona de marca. La defensa está cerrando los pases. ¿Cómo resuelves la jugada?';
+  options=['Pase rápido al espacio','Amago y pase al lado débil','Lanzamiento alto por encima de la defensa','Pase seguro atrás y volver a construir'];
+  correct=liveProgress>.88?1:0;tag='JUGADA DECISIVA';
+ }else if(kind==='player'){
   const p=starters[Math.floor(Math.random()*starters.length)];title='¿Quién es este jugador?';question='';const attrs=[['MEDIA',p.overall],['VELOCIDAD',p.pace],['PASE',p.passing],['DEFENSA',p.defense],['FÍSICO',p.physical]];const mystery=document.createElement('div');mystery.className='mystery-card';mystery.innerHTML='<div class="mystery-top"><b>?</b><span>'+String(p.position||'JUGADOR').toUpperCase()+'</span><b>'+(p.overall??'—')+'</b></div><div class="mystery-portrait">IMAGEN OCULTA</div><div class="mystery-name">████████</div><div class="mystery-meta">🌍 '+(p.nationality||'País desconocido')+' · 🏆 '+(p.club||'Club desconocido')+'</div><div class="mystery-stats">'+attrs.map(a=>'<span>'+a[0]+' <b>'+((a[1]??'—'))+'</b></span>').join('')+'</div>';const q=$('#eventQuestion');q.textContent='Observa su país, club y estadísticas. ¿Sabrías reconocer la carta?';q.parentNode.insertBefore(mystery,q);const answer=p.name;const pool=[...new Set([answer,...owned.map(x=>x.name).filter(Boolean)])].sort(()=>Math.random()-.5).slice(0,4);if(!pool.includes(answer))pool[0]=answer;options=pool.sort(()=>Math.random()-.5);correct=options.indexOf(answer);tag='CONOCE A TUS JUGADORES';
  }else if(kind==='speed'){
   const a=starters[Math.floor(Math.random()*starters.length)],b=starters.filter(x=>x!==a).sort(()=>Math.random()-.5)[0]||a;const av=+(a.pace||a.speed||a.overall||50),bv=+(b.pace||b.speed||b.overall||50);title='¿Quién tiene más velocidad?';question='Compara las cartas: '+a.name+' o '+b.name+'?';options=[a.name,b.name];correct=av>=bv?0:1;tag='COMPARA ESTADÍSTICAS';
@@ -202,13 +237,21 @@ function resolveMatchEvent(ok,kind,choice){
  if(ok){livePossession='home';liveScoreChance=Math.min(.82,liveScoreChance+.07);$('#liveCaption').textContent=kind==='pass'?'¡Buen lanzamiento! El disco encuentra el espacio.':'¡Correcto! Tu equipo gana ventaja y conserva el disco.';feedback.textContent='¡ACIERTO! Ganas ventaja ofensiva y mantienes la posesión.'}
  else{livePossession='away';liveScoreChance=Math.max(.2,liveScoreChance-.06);$('#liveCaption').textContent='Pérdida de disco. El rival recupera la posesión.';feedback.textContent='No era la mejor decisión. Cambio de posesión para el rival.'}
  if(kind==='pass'&&choice)$('#liveCaption').textContent=ok?'¡'+choice+' perfecto!':'El '+choice.toLowerCase()+' no supera la defensa.';
- $('#eventOptions').innerHTML='';const b=document.createElement('button');b.textContent='VOLVER AL PARTIDO';b.addEventListener('click',()=>{$('#eventShade').classList.remove('open');livePaused=false;liveLastTick=Date.now();liveNextEvent=liveElapsed+28+Math.random()*18;liveTimer=setInterval(tickLiveMatch,100)});$('#eventOptions').appendChild(b);movePitch();
+ if(kind==='goal'){
+  if(ok){livePossession='home';liveUsScore++;updateLiveScore();liveOpportunityOpen=true;$('#liveCaption').textContent='¡PUNTO! ¡Has encontrado el hueco y recibes en la endzone!';feedback.textContent='¡DECISIÓN PERFECTA! Punto para tu equipo.'}
+  else{livePossession='away';liveProgress=.08;liveOpportunityOpen=false;$('#liveCaption').textContent='La defensa intercepta el pase. Cambio de posesión.';feedback.textContent='La defensa ha leído la jugada. El rival recupera el disco.'}
+ }
+ $('#eventOptions').innerHTML='';const b=document.createElement('button');b.textContent=kind==='goal'&&liveOpportunityOpen?'CONTINUAR TRAS EL PUNTO':'VOLVER AL PARTIDO';b.addEventListener('click',()=>{$('#eventShade').classList.remove('open');if(kind==='goal'&&liveOpportunityOpen){liveOpportunityOpen=false;openPointBreak('home');return}livePaused=false;liveLastTick=Date.now();liveNextEvent=liveElapsed+48+Math.random()*22;liveTimer=setInterval(tickLiveMatch,100)});$('#eventOptions').appendChild(b);movePitch();
 }
 function tickLiveMatch(){
- if(livePaused)return;const now=Date.now();const dt=Math.min(.25,(now-liveLastTick)/1000);liveLastTick=now;liveRemaining=Math.max(0,liveRemaining-dt);liveElapsed+=dt;updateLiveScore();
- if(liveElapsed-liveLastMoveAt>=1.15){liveLastMoveAt=liveElapsed;movePitch()}
+ if(livePaused)return;const now=Date.now(),dt=Math.min(.12,(now-liveLastTick)/1000);liveLastTick=now;liveRemaining=Math.max(0,liveRemaining-dt);liveElapsed+=dt;updateLiveScore();movePitch();
+ if(livePossession==='home'&&liveProgress>=.78&&!liveOpportunityOpen){liveOpportunityOpen=true;openMatchEvent('goal');return}
  if(liveElapsed>=liveNextEvent){openMatchEvent();return}
- if(liveElapsed-liveLastScoreAt>=13){liveLastScoreAt=liveElapsed;const chance=refreshWinChance().chance/100;let scoredBy=null;if(livePossession==='home'&&Math.random()<chance){liveUsScore++;scoredBy='home';$('#liveCaption').textContent='¡PUNTO! Tu equipo encuentra el espacio y anota.'}else if(livePossession==='away'&&Math.random()<(1-chance)){liveThemScore++;scoredBy='away';$('#liveCaption').textContent='Punto del rival. Reorganiza la defensa.'}else{$('#liveCaption').textContent='Gran defensa. El juego sigue.'}updateLiveScore();movePitch();if(scoredBy){openPointBreak(scoredBy);return}livePossession=livePossession==='home'?'away':'home';liveCarrier=Math.floor(Math.random()*5)}
+ if(liveElapsed-liveLastScoreAt>=16){liveLastScoreAt=liveElapsed;const chance=refreshWinChance().chance/100;
+  if(livePossession==='away'&&Math.random()<(1-chance)){liveThemScore++;updateLiveScore();$('#liveCaption').textContent='Punto del rival. Reorganiza la defensa.';openPointBreak('away');return}
+  if(livePossession==='home'&&liveProgress>.58&&Math.random()<chance){liveUsScore++;updateLiveScore();$('#liveCaption').textContent='¡PUNTO! Tu equipo conecta con la endzone.';openPointBreak('home');return}
+  livePossession=livePossession==='home'?'away':'home';liveCarrier=Math.floor(Math.random()*5);liveProgress=.08;liveLastPassAt=liveElapsed;$('#liveCaption').textContent='Cambio de posesión. ¡Ahora toca defender!';
+ }
  if(liveRemaining<=0)finishLiveMatch();
 }
 function finishLiveMatch(){
@@ -228,7 +271,7 @@ function simulateMatch(){
  const opponentRating=Number($('#opponentInfo').textContent.match(/Media (\d+)/)?.[1])||75;
  const teamRating=Math.round(starters.reduce((n,p)=>n+(+p.overall||0),0)/5);
  refreshWinChance();
- liveRemaining=180;liveElapsed=0;liveNextEvent=30+Math.random()*12;liveUsScore=0;liveThemScore=0;liveEvents=0;livePaused=false;livePossession='home';liveCarrier=0;liveLastMoveAt=0;liveLastScoreAt=0;liveLastPassAt=0;
+ liveRemaining=180;liveElapsed=0;liveNextEvent=48+Math.random()*18;liveUsScore=0;liveThemScore=0;liveEvents=0;livePaused=false;livePossession='home';liveCarrier=0;liveProgress=.12;liveOpportunityOpen=false;liveLastMoveAt=0;liveLastScoreAt=0;liveLastPassAt=0;
  $('#matchResult').classList.add('hidden');$('#matchLive').classList.remove('hidden');$('#playMatch').textContent='PARTIDO EN JUEGO';$('#playMatch').disabled=true;$('#playMatch').style.opacity='.55';
  buildPitch();updateLiveScore();movePitch();$('#liveCaption').textContent='¡Comienza el partido! Tu equipo tiene el disco.';
  liveLastTick=Date.now();clearInterval(liveTimer);liveTimer=setInterval(tickLiveMatch,100);
