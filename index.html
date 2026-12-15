@@ -208,12 +208,12 @@ function liveHandlerIndices(side){
 function arrangeLiveFormation(){
  const attack=livePlayers.filter(p=>p.side===livePossession),defence=livePlayers.filter(p=>p.side!==livePossession);
  const dir=livePossession==='home'?-1:1,base=livePossession==='home'?385:175;
- const handlerIds=liveHandlerIndices(livePossession),handlerXs=[137,223],cutterXs=[82,180,278];
+  const handlerIds=liveHandlerIndices(livePossession),handlerXs=[137,223],cutterDepths=[78,122,166];
  const cutters=attack.filter(p=>!handlerIds.includes(p.index));
  attack.forEach(p=>{
   const h=handlerIds.indexOf(p.index);
   if(h>=0){p.x=handlerXs[h];p.y=base;}
-  else{const c=cutters.findIndex(q=>q.index===p.index);p.x=cutterXs[c]??180;p.y=base+dir*76;}
+   else{const c=cutters.findIndex(q=>q.index===p.index);p.x=180;p.y=base+dir*(cutterDepths[c]??122);}
  });
  // Defensa individual: cada defensor se coloca en el lado de gol de su marca,
  // es decir, entre el atacante y la endzone que protege.
@@ -259,7 +259,7 @@ function movePitch(){
  const off=livePlayers.filter(p=>p.side===livePossession),def=livePlayers.filter(p=>p.side!==livePossession);
  const carrier=off.find(p=>p.index===liveCarrier);if(!carrier)return;
  const origin=livePossession==='home'?385:175,advance=progress*245;
- const handlerIds=liveHandlerIndices(livePossession),handlerXs=[137,223],cutterXs=[82,180,278];
+  const handlerIds=liveHandlerIndices(livePossession),handlerXs=[137,223];
  const cutters=off.filter(p=>!handlerIds.includes(p.index));
  off.forEach(p=>{
   const h=handlerIds.indexOf(p.index),phase=liveElapsed*1.35+p.index*2.15;
@@ -269,11 +269,11 @@ function movePitch(){
    tx=handlerXs[h]+Math.sin(phase*.65)*13;
    ty=origin+dir*advance+dir*Math.sin(phase)*8;
   }else{
-   // Tres cutters parten en línea adelantada y alternan cortes diagonales.
-   const c=cutters.findIndex(q=>q.index===p.index),lane=cutterXs[c]??180;
+    // Los tres cutters parten en stack vertical centrado y rompen desde ahí.
+    const c=cutters.findIndex(q=>q.index===p.index);
    const cut=Math.sin(phase),burst=Math.max(0,Math.cos(phase));
-   tx=lane+cut*48;
-   ty=origin+dir*(advance+76+burst*38+Math.sin(phase*.7)*10);
+    tx=180+cut*48;
+    ty=origin+dir*(advance+78+c*42+burst*38+Math.sin(phase*.7)*10);
   }
   if(p.index===liveCarrier){tx=p.x;ty=p.y}
   p.x+=(Math.max(28,Math.min(332,tx))-p.x)*.24;
