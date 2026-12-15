@@ -59,7 +59,7 @@
 .pitch-player.carrier{stroke:#fff4a8;stroke-width:4;filter:drop-shadow(0 0 5px #ffe58a)}
 .pitch-player.marked{stroke:#fff;stroke-dasharray:2 2}
 .pitch-ball{fill:#fff;stroke:#182638;stroke-width:2.5;filter:drop-shadow(0 1px 4px #000);transition:cx .24s cubic-bezier(.2,.75,.2,1),cy .24s cubic-bezier(.2,.75,.2,1)}
-.pitch-pass-trail{stroke:#fff;stroke-width:2.5;stroke-dasharray:5 5;opacity:0;transition:opacity .15s}
+.pitch-mark-line{stroke:#ffe6a3;stroke-width:1.6;stroke-dasharray:3 4;opacity:.34;transition:x1 .16s linear,y1 .16s linear,x2 .16s linear,y2 .16s linear}\n.pitch-pass-trail{stroke:#fff;stroke-width:2.5;stroke-dasharray:5 5;opacity:0;transition:opacity .15s}
 .pitch-pass-trail.active{opacity:.9}
 .pitch-endzone{fill:#d9f4e3;opacity:.14}
 .pitch-lane{stroke:#c6ead8;stroke-width:1;stroke-dasharray:3 8;opacity:.18}
@@ -178,51 +178,70 @@ function newOpponent(){const names=['Raptors de Barcelona','Costa Brava Flyers',
 let liveTimer=null,liveRemaining=180,liveLastTick=0,liveElapsed=0,liveNextEvent=52,liveUsScore=0,liveThemScore=0,livePaused=false,livePossession='home',liveCarrier=0,liveEvents=0,liveScoreChance=.5,livePlayers=[],liveLastMoveAt=0,liveLastScoreAt=0,liveLastPassAt=0,liveProgress=.12,liveOpportunityOpen=false,substitutionSlot=null,nextPointPossession='home',livePhase='pull',livePullFrom='away',livePullTo='home',livePullProgress=0;
 function liveClockText(){const m=Math.floor(liveRemaining/60),sec=Math.ceil(liveRemaining%60);return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')}
 function buildPitch(){
- const g=$('#pitchPlayers');g.innerHTML='';livePlayers=[];
+ const g=$('#pitchPlayers'),marks=$('#pitchMarks');g.innerHTML='';marks.innerHTML='';livePlayers=[];
  const homeY=445,awayY=115,xs=[55,117,180,243,305];
- for(let i=0;i<5;i++){for(const side of ['home','away']){
-  const p=document.createElementNS('http://www.w3.org/2000/svg','circle');p.setAttribute('r','9');p.setAttribute('class','pitch-player '+side);
-  const pos=[xs[i],side==='home'?homeY:awayY];p.setAttribute('cx',pos[0]);p.setAttribute('cy',pos[1]);g.appendChild(p);
-  livePlayers.push({node:p,side,index:i,x:pos[0],y:pos[1]});
- }}
+ for(let i=0;i<5;i++){
+  const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+  line.setAttribute('class','pitch-mark-line');line.dataset.index=i;marks.appendChild(line);
+  for(const side of ['home','away']){
+   const p=document.createElementNS('http://www.w3.org/2000/svg','circle');p.setAttribute('r','9');p.setAttribute('class','pitch-player '+side);
+   const pos=[xs[i],side==='home'?homeY:awayY];p.setAttribute('cx',pos[0]);p.setAttribute('cy',pos[1]);g.appendChild(p);
+   livePlayers.push({node:p,side,index:i,x:pos[0],y:pos[1]});
+  }
+ }
 }
 function liveHandlerIndices(side){
- const handlers=[];
- if(side==='home'){
-  lineup.forEach((p,i)=>{if(String(p?.position||'').toUpperCase().includes('HANDLER'))handlers.push(i)});
- }
- // Cada equipo juega con dos handlers. Si la plantilla no tiene dos roles
- // asignados, se completa con los primeros puestos disponibles.
- for(let i=0;i<5&&handlers.length<2;i++){if(!handlers.includes(i))handlers.push(i)}
- return handlers.slice(0,2);
+ // Dos handlers fijos por equipo. En el equipo rival se asignan dos
+ // jugadores de forma simétrica; en el local se priorizan las cartas HANDLER.
+ if(side!=='home')return [0,1];
+ const priority=position=>{
+  const p=String(position||'').toUpperCase();
+  if(p.includes('HANDLER'))return 0;
+  if(p.includes('HYBRIDO')||p.includes('HYBRID'))return 1;
+  return 2;
+ };
+ return lineup.map((p,i)=>({i,priority:priority(p?.position)}))
+  .sort((a,b)=>a.priority-b.priority||a.i-b.i).slice(0,2).map(x=>x.i);
 }
 function arrangeLiveFormation(){
  const attack=livePlayers.filter(p=>p.side===livePossession),defence=livePlayers.filter(p=>p.side!==livePossession);
  const dir=livePossession==='home'?-1:1,base=livePossession==='home'?385:175;
  const handlerIds=liveHandlerIndices(livePossession),handlerXs=[137,223],cutterXs=[82,180,278];
+ const cutters=attack.filter(p=>!handlerIds.includes(p.index));
  attack.forEach(p=>{
   const h=handlerIds.indexOf(p.index);
   if(h>=0){p.x=handlerXs[h];p.y=base;}
-  else{const c=attack.filter(q=>!handlerIds.includes(q.index)).findIndex(q=>q.index===p.index);p.x=cutterXs[c]??180;p.y=base+dir*76;}
+  else{const c=cutters.findIndex(q=>q.index===p.index);p.x=cutterXs[c]??180;p.y=base+dir*76;}
  });
- // Defensa individual: cada defensor se coloca entre su marca y la endzone
- // que protege, no detrás del atacante ni mirando hacia el lado equivocado.
+ // Defensa individual: cada defensor se coloca en el lado de gol de su marca,
+ // es decir, entre el atacante y la endzone que protege.
  defence.forEach(p=>{
-  const mark=attack.find(q=>q.index===p.index);
-  if(!mark)return;
-  p.x=mark.x+(p.index%2===0?17:-17);
-  p.y=mark.y+dir*24;
+  const mark=attack.find(q=>q.index===p.index);if(!mark)return;
+  p.x=mark.x+(p.index%2===0?18:-18);
+  p.y=mark.y+dir*30;
  });
  livePlayers.forEach(p=>{
   p.node.setAttribute('cx',p.x);p.node.setAttribute('cy',p.y);
   p.node.classList.toggle('carrier',false);
   p.node.classList.toggle('marked',p.side!==livePossession);
  });
+ updateDefensiveMarkLines(attack,defence);
+}
+function updateDefensiveMarkLines(attack,defence){
+ const lines=[...$('#pitchMarks').children];
+ lines.forEach((line,i)=>{
+  const marker=defence.find(p=>p.index===i),mark=attack.find(p=>p.index===i);
+  if(!marker||!mark){line.setAttribute('opacity','0');return}
+  line.setAttribute('x1',marker.x);line.setAttribute('y1',marker.y);
+  line.setAttribute('x2',mark.x);line.setAttribute('y2',mark.y);
+  line.setAttribute('opacity','.34');
+ });
 }
 function preparePull(pullingSide,receivingSide){
  livePhase='pull';livePullFrom=pullingSide;livePullTo=receivingSide;livePullProgress=0;livePossession=receivingSide;
  const xs=[55,117,180,243,305];
  livePlayers.forEach(p=>{p.x=xs[p.index];p.y=p.side==='home'?445:115;p.node.setAttribute('cx',p.x);p.node.setAttribute('cy',p.y);p.node.classList.remove('carrier','marked')});
+ $('#pitchMarks').innerHTML='';
  liveCarrier=2;const puller=livePlayers.find(p=>p.side===pullingSide&&p.index===2);
  $('#pitchDisc').setAttribute('cx',puller.x);$('#pitchDisc').setAttribute('cy',puller.y);
  $('#liveCaption').textContent='¡PULL! El equipo lanza el disco desde su endzone.';
@@ -239,38 +258,40 @@ function movePitch(){
  const carrier=off.find(p=>p.index===liveCarrier);if(!carrier)return;
  const origin=livePossession==='home'?385:175,advance=progress*245;
  const handlerIds=liveHandlerIndices(livePossession),handlerXs=[137,223],cutterXs=[82,180,278];
+ const cutters=off.filter(p=>!handlerIds.includes(p.index));
  off.forEach(p=>{
   const h=handlerIds.indexOf(p.index),phase=liveElapsed*1.35+p.index*2.15;
   let tx,ty;
   if(h>=0){
-   // Los handlers ofrecen apoyo por detrás y se abren para dar líneas de pase.
+   // Los dos handlers mantienen la estructura por detrás y se abren como apoyo.
    tx=handlerXs[h]+Math.sin(phase*.65)*13;
-   ty=origin+dir*advance+dir*(Math.sin(phase)*9);
+   ty=origin+dir*advance+dir*Math.sin(phase)*8;
   }else{
-   // Los cutters atacan espacios con cortes diagonales y cambios de dirección.
-   const c=off.filter(q=>!handlerIds.includes(q.index)).findIndex(q=>q.index===p.index);
-   const lane=cutterXs[c]??180,cut=Math.sin(phase),burst=Math.max(0,Math.cos(phase));
-   tx=lane+cut*58;
-   ty=origin+dir*(advance+76+burst*45+Math.sin(phase*.7)*13);
+   // Tres cutters parten en línea adelantada y alternan cortes diagonales.
+   const c=cutters.findIndex(q=>q.index===p.index),lane=cutterXs[c]??180;
+   const cut=Math.sin(phase),burst=Math.max(0,Math.cos(phase));
+   tx=lane+cut*48;
+   ty=origin+dir*(advance+76+burst*38+Math.sin(phase*.7)*10);
   }
-  if(p.index===liveCarrier){tx=carrier.x+(h>=0?(h===0?-8:8):0);ty=origin+dir*advance+dir*4}
-  p.x+=(Math.max(28,Math.min(332,tx))-p.x)*.27;
-  p.y+=(Math.max(82,Math.min(478,ty))-p.y)*.27;
+  if(p.index===liveCarrier){tx=p.x;ty=p.y}
+  p.x+=(Math.max(28,Math.min(332,tx))-p.x)*.24;
+  p.y+=(Math.max(88,Math.min(472,ty))-p.y)*.24;
  });
- // Emparejamiento fijo 1 contra 1: cada defensa sigue al mismo atacante
- // y permanece en el lado de su propia endzone.
+ // Cada defensor conserva su emparejamiento y se mantiene goal-side:
+ // siempre queda entre su atacante y la endzone propia, nunca detrás del corte.
  def.forEach(p=>{
   const mark=off.find(q=>q.index===p.index);if(!mark)return;
-  const sideOffset=p.index%2===0?17:-17;
+  const sideOffset=p.index%2===0?18:-18;
   const tx=Math.max(24,Math.min(336,mark.x+sideOffset));
-  const ty=Math.max(76,Math.min(484,mark.y+dir*24));
-  p.x+=(tx-p.x)*.30;p.y+=(ty-p.y)*.30;
+  const ty=Math.max(88,Math.min(472,mark.y+dir*30));
+  p.x+=(tx-p.x)*.34;p.y+=(ty-p.y)*.34;
  });
  livePlayers.forEach(p=>{
   p.node.setAttribute('cx',p.x);p.node.setAttribute('cy',p.y);
   p.node.classList.toggle('carrier',p.side===livePossession&&p.index===liveCarrier);
   p.node.classList.toggle('marked',p.side!==livePossession);
  });
+ updateDefensiveMarkLines(off,def);
  const updatedCarrier=off.find(p=>p.index===liveCarrier);
  if(updatedCarrier){$('#pitchDisc').setAttribute('cx',updatedCarrier.x+8);$('#pitchDisc').setAttribute('cy',updatedCarrier.y-5)}
 }
