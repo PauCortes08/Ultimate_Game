@@ -186,20 +186,38 @@ function buildPitch(){
   livePlayers.push({node:p,side,index:i,x:pos[0],y:pos[1]});
  }}
 }
+function liveHandlerIndices(side){
+ const handlers=[];
+ if(side==='home'){
+  lineup.forEach((p,i)=>{if(String(p?.position||'').toUpperCase().includes('HANDLER'))handlers.push(i)});
+ }
+ // Cada equipo juega con dos handlers. Si la plantilla no tiene dos roles
+ // asignados, se completa con los primeros puestos disponibles.
+ for(let i=0;i<5&&handlers.length<2;i++){if(!handlers.includes(i))handlers.push(i)}
+ return handlers.slice(0,2);
+}
 function arrangeLiveFormation(){
  const attack=livePlayers.filter(p=>p.side===livePossession),defence=livePlayers.filter(p=>p.side!==livePossession);
- const homeAttacksUp=livePossession==='home',dir=homeAttacksUp?-1:1;
- const starters=lineup.filter(Boolean),handlers=[];
- attack.forEach(p=>{const role=String(starters[p.index]?.position||'').toUpperCase();if(role.includes('HANDLER'))handlers.push(p)});
- // Si la plantilla no tiene dos handlers definidos, se asignan los dos primeros puestos.
- attack.forEach(p=>{if(handlers.length<2&&!handlers.includes(p))handlers.push(p)});
- const front=attack.filter(p=>!handlers.includes(p)),base=homeAttacksUp?390:170;
- handlers.slice(0,2).forEach((p,i)=>{p.x=180+(i===0?-47:47);p.y=base+dir*0});
- const frontXs=[90,180,270];
- front.forEach((p,i)=>{p.x=frontXs[i]??180;p.y=base+dir*72});
- // Defensa individual: cada defensor se coloca frente a un atacante.
- defence.forEach((p,i)=>{const mark=attack.find(q=>q.index===p.index)||attack[i];p.x=mark.x+(i%2===0?13:-13);p.y=mark.y-dir*22});
- livePlayers.forEach(p=>{p.node.setAttribute('cx',p.x);p.node.setAttribute('cy',p.y);p.node.classList.toggle('carrier',false);p.node.classList.toggle('marked',p.side!==livePossession)});
+ const dir=livePossession==='home'?-1:1,base=livePossession==='home'?385:175;
+ const handlerIds=liveHandlerIndices(livePossession),handlerXs=[137,223],cutterXs=[82,180,278];
+ attack.forEach(p=>{
+  const h=handlerIds.indexOf(p.index);
+  if(h>=0){p.x=handlerXs[h];p.y=base;}
+  else{const c=attack.filter(q=>!handlerIds.includes(q.index)).findIndex(q=>q.index===p.index);p.x=cutterXs[c]??180;p.y=base+dir*76;}
+ });
+ // Defensa individual: cada defensor se coloca entre su marca y la endzone
+ // que protege, no detrás del atacante ni mirando hacia el lado equivocado.
+ defence.forEach(p=>{
+  const mark=attack.find(q=>q.index===p.index);
+  if(!mark)return;
+  p.x=mark.x+(p.index%2===0?17:-17);
+  p.y=mark.y+dir*24;
+ });
+ livePlayers.forEach(p=>{
+  p.node.setAttribute('cx',p.x);p.node.setAttribute('cy',p.y);
+  p.node.classList.toggle('carrier',false);
+  p.node.classList.toggle('marked',p.side!==livePossession);
+ });
 }
 function preparePull(pullingSide,receivingSide){
  livePhase='pull';livePullFrom=pullingSide;livePullTo=receivingSide;livePullProgress=0;livePossession=receivingSide;
@@ -212,21 +230,49 @@ function preparePull(pullingSide,receivingSide){
 function movePitch(){
  if(livePhase==='pull'){
   const from=livePlayers.find(p=>p.side===livePullFrom&&p.index===2),to=livePlayers.find(p=>p.side===livePullTo&&p.index===2);
-  if(from&&to){const t=Math.max(0,Math.min(1,livePullProgress));$('#pitchDisc').setAttribute('cx',from.x+(to.x-from.x)*t);$('#pitchDisc').setAttribute('cy',from.y+(to.y-from.y)*t- Math.sin(t*Math.PI)*34)}
+  if(from&&to){const t=Math.max(0,Math.min(1,livePullProgress));$('#pitchDisc').setAttribute('cx',from.x+(to.x-from.x)*t);$('#pitchDisc').setAttribute('cy',from.y+(to.y-from.y)*t-Math.sin(t*Math.PI)*34)}
   livePlayers.forEach(p=>{p.node.setAttribute('cx',p.x);p.node.setAttribute('cy',p.y)});
   return;
  }
- const dir=livePossession==='home'?-1:1,progress=Math.max(0,Math.min(1,liveProgress)),off=livePlayers.filter(p=>p.side===livePossession),def=livePlayers.filter(p=>p.side!==livePossession),carrier=off.find(p=>p.index===liveCarrier);if(!carrier)return;
- const origin=livePossession==='home'?390:170,advance=progress*255,lanes=[-112,0,112,-58,58];
+ const dir=livePossession==='home'?-1:1,progress=Math.max(0,Math.min(1,liveProgress));
+ const off=livePlayers.filter(p=>p.side===livePossession),def=livePlayers.filter(p=>p.side!==livePossession);
+ const carrier=off.find(p=>p.index===liveCarrier);if(!carrier)return;
+ const origin=livePossession==='home'?385:175,advance=progress*245;
+ const handlerIds=liveHandlerIndices(livePossession),handlerXs=[137,223],cutterXs=[82,180,278];
  off.forEach(p=>{
-  const phase=liveElapsed*1.25+p.index*2.05,cut=Math.sin(phase),burst=Math.max(0,Math.cos(phase));
-  let tx=180+lanes[p.index]*.52+cut*43,ty=origin+dir*advance+dir*(burst*43+Math.sin(phase*.55+p.index)*10);
-  if(p.index===liveCarrier){tx=180+lanes[p.index]*.18+Math.sin(liveElapsed*1.7+p.index)*8;ty=origin+dir*advance+dir*5}
-  tx=Math.max(30,Math.min(330,tx));ty=Math.max(100,Math.min(460,ty));p.x+=(tx-p.x)*.30;p.y+=(ty-p.y)*.30;
+  const h=handlerIds.indexOf(p.index),phase=liveElapsed*1.35+p.index*2.15;
+  let tx,ty;
+  if(h>=0){
+   // Los handlers ofrecen apoyo por detrás y se abren para dar líneas de pase.
+   tx=handlerXs[h]+Math.sin(phase*.65)*13;
+   ty=origin+dir*advance+dir*(Math.sin(phase)*9);
+  }else{
+   // Los cutters atacan espacios con cortes diagonales y cambios de dirección.
+   const c=off.filter(q=>!handlerIds.includes(q.index)).findIndex(q=>q.index===p.index);
+   const lane=cutterXs[c]??180,cut=Math.sin(phase),burst=Math.max(0,Math.cos(phase));
+   tx=lane+cut*58;
+   ty=origin+dir*(advance+76+burst*45+Math.sin(phase*.7)*13);
+  }
+  if(p.index===liveCarrier){tx=carrier.x+(h>=0?(h===0?-8:8):0);ty=origin+dir*advance+dir*4}
+  p.x+=(Math.max(28,Math.min(332,tx))-p.x)*.27;
+  p.y+=(Math.max(82,Math.min(478,ty))-p.y)*.27;
  });
- def.forEach(p=>{const mark=off.find(q=>q.index===p.index);if(!mark)return;const sideOffset=p.index%2===0?11:-11,tx=Math.max(25,Math.min(335,mark.x+sideOffset)),ty=Math.max(96,Math.min(464,mark.y-dir*15));p.x+=(tx-p.x)*.24;p.y+=(ty-p.y)*.24});
- livePlayers.forEach(p=>{p.node.setAttribute('cx',p.x);p.node.setAttribute('cy',p.y);p.node.classList.toggle('carrier',p.side===livePossession&&p.index===liveCarrier);p.node.classList.toggle('marked',p.side!==livePossession)});
- const updatedCarrier=off.find(p=>p.index===liveCarrier);if(updatedCarrier){$('#pitchDisc').setAttribute('cx',updatedCarrier.x+8);$('#pitchDisc').setAttribute('cy',updatedCarrier.y-5)}
+ // Emparejamiento fijo 1 contra 1: cada defensa sigue al mismo atacante
+ // y permanece en el lado de su propia endzone.
+ def.forEach(p=>{
+  const mark=off.find(q=>q.index===p.index);if(!mark)return;
+  const sideOffset=p.index%2===0?17:-17;
+  const tx=Math.max(24,Math.min(336,mark.x+sideOffset));
+  const ty=Math.max(76,Math.min(484,mark.y+dir*24));
+  p.x+=(tx-p.x)*.30;p.y+=(ty-p.y)*.30;
+ });
+ livePlayers.forEach(p=>{
+  p.node.setAttribute('cx',p.x);p.node.setAttribute('cy',p.y);
+  p.node.classList.toggle('carrier',p.side===livePossession&&p.index===liveCarrier);
+  p.node.classList.toggle('marked',p.side!==livePossession);
+ });
+ const updatedCarrier=off.find(p=>p.index===liveCarrier);
+ if(updatedCarrier){$('#pitchDisc').setAttribute('cx',updatedCarrier.x+8);$('#pitchDisc').setAttribute('cy',updatedCarrier.y-5)}
 }
 function passDisc(){
  const current=livePlayers.find(p=>p.side===livePossession&&p.index===liveCarrier),off=livePlayers.filter(p=>p.side===livePossession&&p.index!==liveCarrier);if(!current||!off.length)return;
